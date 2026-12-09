@@ -2,6 +2,8 @@
 
 **Proposed 9 December 2026.** This branch contains literature and experiment planning. It adds no detector code and reports no new benchmark results. The proposed counts, thresholds, and budgets below are starting values to freeze after development smoke tests and before the confirmatory run. [Updated literature review](VNEXT_LITERATURE_REVIEW.md)
 
+For the minor-project deadline, use the [2–3 day CPU pilot](VNEXT_ROBUSTNESS_LOCALIZATION_PLAN.md). It combines controlled text edits, mixed and wholly unmarked PDFs, and section-level detection. The larger study below follows after the pilot.
+
 ## Paper direction
 
 **Working title**
