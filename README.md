@@ -6,6 +6,8 @@ A **text watermark** is a small statistical bias added while a model writes. Our
 
 **Where we are now.** The generator, detectors, experiments, and saved results are in this repository. The clearest result so far is that putting a two-column PDF back into reading order raised detection from **8 to 64 out of 100** watermarked passages in our controlled pilot. The next paper experiment is to see whether that gain holds on real document workflows and against stronger extraction baselines.
 
+**VNext research proposal.** The [December 2026 literature review](VNEXT_LITERATURE_REVIEW.md) compares the latest methods with the project’s results. The [paper and experiment plan](VNEXT_RESEARCH_PLAN.md) lays out the held-out benchmark, proposed scoring method, and optional free-T4 runs.
+
 [What we did](#what-we-did) · [What to run](#what-to-run) · [What is left to do](#what-is-left-to-do) · [What we can build next](#what-we-can-build-next) · [Code and results](#where-the-code-and-results-live)
 
 ## What we did
