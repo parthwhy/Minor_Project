@@ -2,6 +2,8 @@
 
 **Proposed CPU pilot for the 2–3 day minor-project deadline.** This plan extends the [VNext paper proposal](VNEXT_RESEARCH_PLAN.md) with a runnable-sized experiment. The project already generates and detects keyed watermarks and has a PDF/OCR pilot. The work below is proposed, with results to be collected during implementation.
 
+See the [demo guide](LOCALIZATION_DEMO.md) for the implemented workflow and reproduction commands.
+
 ## What someone would see
 
 Imagine a 30-page report written by a team. On page 17, the team inserts a passage from our watermarked generator, rephrases a few sentences, then exports the report or scans a printed copy. They pass the PDF to our tool. The tool checks the recovered text and reports the strongest location, for example **“Page 17, paragraphs 2–3. Evidence of our watermark.”** A demo with an entirely unmarked report shows how the tool handles a control.

@@ -8,6 +8,28 @@ A **text watermark** is a small statistical bias added while a model writes. Our
 
 **VNext research proposal.** Start with the [2–3 day CPU plan for finding edited watermarked passages in PDFs](VNEXT_ROBUSTNESS_LOCALIZATION_PLAN.md). The [December 2026 literature review](VNEXT_LITERATURE_REVIEW.md) compares recent methods with our results, and the [full paper plan](VNEXT_RESEARCH_PLAN.md) lays out the larger benchmark and optional T4 runs.
 
+## Run the document demo
+
+Use the `research/document-watermark-vnext` branch. The commands below use Python 3.10 on Windows, which is the setup used to test the complete demo.
+
+```powershell
+git clone --branch research/document-watermark-vnext --single-branch https://github.com/parthwhy/Minor_Project.git
+cd Minor_Project
+py -3.10 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-demo.txt -r requirements.txt
+.\.venv\Scripts\python.exe demo_server.py
+```
+
+If you already have the repo, run `git fetch origin`, switch to `research/document-watermark-vnext`, and run `git pull --ff-only` before installing the dependencies. If the branch is only on the remote, use `git switch --track origin/research/document-watermark-vnext`. Keep the terminal open while using the demo.
+
+Open [Watermark Inspector](http://127.0.0.1:8765) and try the demo in this order.
+
+1. **Generate.** Enter a prompt asking for a few paragraphs and click **Generate DOCX**. Once the document is ready, download it or click **Scan generated DOCX** to take the same file into Detection.
+2. **Detection.** Review the highlighted section and expand **How this result was calculated**. Try **Mixed report** for a known mark on page 17, then **Unmarked report** as a control. You can also upload a PDF or DOCX.
+3. **Embedding and Pilot results.** Follow the generation flowchart or download the prepared Word example. The pilot tab shows the recorded benchmark, including detection rates, correct locations, and false flags.
+
+The first scan downloads the Qwen tokenizer if it is missing. Live generation also downloads about 1 GB of model weights on first use and runs on CPU or CUDA. For scan-only use, you can install just `requirements-demo.txt`. Image-only PDF pages use Poppler's `pdftoppm` and Windows PowerShell 5.1 with the `en-US` OCR language pack. Digital PDFs and DOCX files can be scanned without OCR. For key configuration, command-line scanning, and benchmark reproduction, see the [demo guide](LOCALIZATION_DEMO.md).
+
 [What we did](#what-we-did) · [What to run](#what-to-run) · [What is left to do](#what-is-left-to-do) · [What we can build next](#what-we-can-build-next) · [Code and results](#where-the-code-and-results-live)
 
 ## What we did
@@ -73,7 +95,7 @@ The result files are already committed, so you can review the findings directly 
 
 ### Set up and run the tests
 
-Use Python 3.10 or newer. The default Qwen model is about 1 GB on disk and downloads on the first generation run. The full test suite has 40 tests and requires no model-weight download.
+Use Python 3.10 or newer. The default Qwen model is about 1 GB on disk and downloads on the first generation run. The test suite runs without downloading model weights.
 
 ```powershell
 git clone https://github.com/parthwhy/Minor_Project.git

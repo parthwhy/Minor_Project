@@ -1,0 +1,13 @@
+{
+  "title": "Community Library Book Donations",
+  "prompt": "Write three plain prose paragraphs for a project brief explaining how a community library can track book donations. Cover intake, sorting, and record keeping. Give practical examples. Use complete sentences and no headings, lists, or Markdown.",
+  "text": "A community library can efficiently track book donations with the help of the following steps:\n\n1. Intake: The library initiates the intake process to receive donations. This process involves welcoming and validating the donors, establishing the number of books to be donated, and setting a timeline for receipt of the books.\n2. Sorting: Once the donations arrive, they are carefully sorted and stored, ensuring that they are sorted by genre, author, or source if the donations come from multiple sources.\n3. Record Keeping: Each book received by the library is registered, and a unique identifier is assigned for each book. The library maintains a record of the number of books that have been sorted and donated, ensuring transparency in the process.\n\nHere is an example of how the library might keep track of donations using a specific system:\n\nThe library has set up a system where every day, a new donation is received and stored in the library's database. This is called the intake process.",
+  "model": "Qwen2.5-0.5B-Instruct",
+  "context_width": 4,
+  "green_fraction": 0.5,
+  "delta": 2.5,
+  "temperature": 0.8,
+  "top_p": 0.95,
+  "seed": 73413,
+  "preparation": "A title was added in Word. The final incomplete sentence was omitted."
+}

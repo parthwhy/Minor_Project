@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Watermark Inspector</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/inspector.js" type="module"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame masthead">
+      <a class="brand" href="/" aria-label="Watermark Inspector home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        Watermark Inspector
+      </a>
+      <nav class="section-nav" aria-label="Demo sections">
+        <a href="#generation">Generate</a><a href="#embedding">Embedding</a>
+        <a href="#detection" aria-current="page">Detection</a><a href="#benchmark">Pilot results</a>
+      </nav>
+      <span class="local"><span></span> Runs on this device</span>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section id="detection" class="demo-view" data-view aria-labelledby="detection-title">
+      <div class="intro">
+        <div>
+          <h1 id="detection-title">Document watermark detection</h1>
+          <p>Inspect a PDF or Word document for evidence of the project’s watermark.</p>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <aside class="controls surface" aria-labelledby="scan-options-title">
+          <h2 id="scan-options-title">Scan a document</h2>
+          <form id="upload-form">
+            <label class="dropzone" id="dropzone" for="pdf-input">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <strong id="file-label">Choose a PDF or DOCX</strong>
+              <span>or drop it here · up to 25 MB</span>
+            </label>
+            <input class="visually-hidden" id="pdf-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <label class="check"><input type="checkbox" id="ocr" checked> OCR for image-only PDF pages</label>
+            <button id="submit" class="primary" type="submit" disabled>Scan document <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="examples">
+            <h3>Example documents</h3>
+            <button class="example" type="button" data-sample="marked">
+              <span><strong>Mixed report</strong><small>30 pages · one marked passage</small></span><span aria-hidden="true">↗</span>
+            </button>
+            <button class="example" type="button" data-sample="clean">
+              <span><strong>Unmarked report</strong><small>30 pages · negative control</small></span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <p class="note">The result applies to the configured watermark. It does not determine who wrote the document.</p>
+        </aside>
+
+        <section class="viewer surface" aria-labelledby="viewer-title" aria-busy="false" tabindex="-1">
+          <div class="viewer-head">
+            <div><h2 id="viewer-title">Document view</h2><p id="viewer-meta">Upload a document or choose an example.</p></div>
+            <a id="open-pdf" class="outline" href="#" target="_blank" rel="noopener" hidden>Open document ↗</a>
+          </div>
+          <div id="message" role="status" aria-live="polite" hidden></div>
+          <div id="empty" class="empty">
+            <div class="empty-sheet" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div><h3>No document scanned</h3><p>Results will show the verdict, page-by-page evidence, and the recovered text.</p></div>
+          </div>
+          <div id="results" hidden>
+            <div class="scan-summary">
+              <div id="outcome" class="outcome"><span class="status-dot" aria-hidden="true"></span><div><strong id="verdict"></strong><small id="next-evidence"></small></div></div>
+              <dl class="readouts">
+                <div><dt>Adjusted p-value</dt><dd id="p-value"></dd></div>
+                <div><dt>Regions tested</dt><dd id="sections"></dd></div>
+                <div><dt id="coverage-label">Pages scored</dt><dd id="pages-scored"></dd></div>
+              </dl>
+            </div>
+            <details id="decision" class="decision">
+              <summary><span>How this result was calculated</span><span class="trace-action" aria-hidden="true"></span></summary>
+              <div class="decision-body">
+                <ol id="decision-steps"></ol>
+              </div>
+            </details>
+            <section id="evidence-section" class="evidence-section" aria-labelledby="evidence-title">
+              <div class="section-head">
+                <div><h3 id="evidence-title">Evidence by page</h3><p id="evidence-hint">Choose a bar to read that page.</p></div>
+                <span id="chart-cutoff" class="cutoff"><i aria-hidden="true"></i> <span></span></span>
+              </div>
+              <div id="evidence-scroll" class="evidence-scroll">
+                <div id="page-chart" class="page-chart" role="group" aria-label="Adjusted watermark evidence by page"></div>
+                <div id="page-axis" class="page-axis" aria-hidden="true"></div>
+              </div>
+              <p class="chart-note">Taller bars indicate smaller adjusted p-values on a logarithmic scale.</p>
+            </section>
+            <div class="document">
+              <div class="toolbar">
+                <div class="navigation">
+                  <button id="previous" type="button" aria-label="Previous page">‹</button>
+                  <label class="visually-hidden" id="page-select-label" for="page-select">Page</label>
+                  <select id="page-select"></select>
+                  <button id="next" type="button" aria-label="Next page">›</button>
+                </div>
+                <button id="download" class="outline" type="button">Download JSON</button>
+              </div>
+              <article class="paper" aria-labelledby="page-label">
+                <div class="paper-head"><strong id="page-label"></strong><span id="page-route"></span></div>
+                <div id="page-issue" hidden></div>
+                <p id="page-text"></p>
+              </article>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="generation" class="demo-view embedding surface" data-view aria-labelledby="live-title" hidden>
+      <div class="embedding-head">
+        <h1 id="live-title">Generate a watermarked DOCX</h1>
+        <p>Ask the local model to write a passage, then download or scan the Word document it creates.</p>
+      </div>
+      <div class="generator-layout">
+        <form id="generation-form" class="generator-form">
+          <label for="prompt">Prompt</label>
+          <textarea id="prompt" maxlength="2000" rows="4" required>Write about 130 words explaining how a community library can organize a book donation drive. Describe what volunteers should do before, during, and after the event.</textarea>
+          <label for="document-title">Word document title <small>Optional</small></label>
+          <input id="document-title" type="text" maxlength="100" placeholder="Watermarked model response">
+          <div><button class="primary" type="submit" id="generate-button">Generate DOCX <span aria-hidden="true">→</span></button></div>
+        </form>
+        <div class="generator-preview" id="generator-preview" aria-busy="false">
+          <p id="generation-status" role="status" aria-live="polite">The first run loads the model. A passage of several paragraphs gives the detector more text to check.</p>
+          <div id="generation-progress" class="generation-progress" role="progressbar" aria-label="Generating a watermarked document" hidden></div>
+          <div id="live-output" hidden>
+            <div class="output-head"><h2 id="live-title-preview">Generated text</h2><small id="live-filename"></small></div>
+            <dl id="live-metadata" class="output-metadata"></dl>
+            <p id="live-text"></p>
+            <div class="generation-actions">
+              <a class="outline" id="live-download" href="#" download>Download DOCX ↓</a>
+              <button class="outline" id="live-scan" type="button">Scan generated DOCX →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="embedding" class="demo-view embedding surface" data-view aria-labelledby="embedding-title" hidden>
+      <div class="embedding-head">
+        <h1 id="embedding-title">How the watermark is embedded</h1>
+        <p>The model adds the signal while writing. The exported Word document carries it in the pattern of token choices.</p>
+      </div>
+      <div class="embedding-body">
+        <h3>Generation flow</h3>
+        <ol class="embedding-flow" aria-label="Green-list watermark generation flowchart">
+          <li><strong>Read the context</strong><p>Take the previous tokens from the prompt and the text already generated.</p></li>
+          <li><strong>Build the green list</strong><p>Hash the context with the key. Use that seed to select a fraction of the vocabulary.</p></li>
+          <li><strong>Bias the next token</strong><p>Add a score bonus to the green tokens, then sample using temperature and top-p.</p></li>
+          <li><strong>Export the text</strong><p>Repeat for each token, then save the final text as ordinary Word paragraphs.</p></li>
+        </ol>
+        <p class="flow-note">A different context gives a different green list. The signal builds up across many choices, even though any one choice can look completely ordinary.</p>
+        <details class="embedding-algorithm">
+          <summary>See the embedding algorithm</summary>
+          <ol>
+            <li>Encode the prompt with the model’s tokenizer. At each generation step, take the most recent <em>w</em> token IDs, including prompt tokens at the start.</li>
+            <li>Hash the key and those IDs with SHA-256. The first eight bytes seed a vocabulary shuffle. The first <code>floor(γ × vocabulary size)</code> entries form the green list.</li>
+            <li>The model supplies a score for each next-token candidate. Add <code>δ</code> to the green scores, apply temperature scaling and top-p filtering, then sample a token.</li>
+            <li>Append the token and repeat until a stop token or length limit. Decode the sequence and export it as Word body text. The detector regenerates the green lists from that text and the key.</li>
+          </ol>
+        </details>
+        <div class="embedding-details">
+          <div id="generation-example" class="generation-example" hidden>
+            <h3 id="generation-title"></h3>
+            <p class="example-prompt" id="generation-prompt"></p>
+            <dl id="generation-settings" class="generation-settings"></dl>
+            <p class="flow-note" id="generation-preparation"></p>
+            <details class="generated-text"><summary>Preview the generated text</summary><p id="generation-text"></p></details>
+            <div class="generation-actions">
+              <a class="outline" href="/api/samples/docx">Download DOCX ↓</a>
+              <button class="outline" type="button" data-sample="docx" id="scan-word-example">Scan this DOCX →</button>
+            </div>
+          </div>
+          <div class="techniques">
+            <h3>How other techniques hide the signal</h3>
+            <dl>
+              <div><dt>Green-list bias <small>Used in this demo</small></dt><dd>Favors specific next tokens under a keyed rule. Detection rebuilds the lists and counts how often the recovered text lands on them.</dd></div>
+              <div><dt><a href="https://github.com/google-deepmind/synthid-text">SynthID Text</a></dt><dd>Uses a keyed tournament during token sampling and checks for the resulting preference pattern.</dd></div>
+              <div><dt><a href="https://aclanthology.org/2024.naacl-long.226/">SemStamp</a></dt><dd>Groups sentences by their embeddings and favors keyed transitions between groups. Its detector checks the sequence of sentence groups.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmark" class="demo-view benchmark surface" data-view aria-labelledby="benchmark-title" hidden>
+      <div class="benchmark-head">
+        <div><h1 id="benchmark-title">Held-out pilot results</h1><p>Compare section scanning with whole-document scoring on the same inputs.</p></div>
+        <div id="benchmark-filters" class="filters" hidden>
+          <label>Input <select id="benchmark-route"></select></label>
+          <label>Metric <select id="benchmark-metric">
+            <option value="detections">Documents detected</option>
+            <option value="location">Correct page</option>
+            <option value="false-flags">False flags</option>
+          </select></label>
+        </div>
+      </div>
+      <p id="benchmark-status" class="benchmark-body" role="status">Loading recorded results…</p>
+      <div id="benchmark-results" class="benchmark-body" hidden>
+        <ul id="benchmark-legend" class="legend" aria-label="Chart legend"></ul>
+        <div id="benchmark-chart" class="benchmark-chart" role="group" aria-label="Benchmark rates by edit"></div>
+        <div class="bench-scale" aria-hidden="true"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+        <p class="chart-note" id="benchmark-note"></p>
+        <details class="records">
+          <summary>View exact counts</summary>
+          <div class="horizontal" tabindex="0" aria-label="Scrollable benchmark counts">
+            <table>
+              <caption class="visually-hidden">Benchmark results for the selected input</caption>
+              <thead><tr><th scope="col">Edit</th><th scope="col">Section hits</th><th scope="col">Whole-document hits</th><th scope="col">Correct page</th><th scope="col">Section false flags</th><th scope="col">Whole-document false flags</th></tr></thead>
+              <tbody id="benchmark-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -166,12 +166,12 @@ def ocr_extract(pages: list[dict]) -> dict:
     return {"raw": "\n".join(raw), "layout": " ".join(layout)}
 
 
-def recognize_pages(paths: list[str], temp: Path) -> dict:
+def recognize_pages(paths: list[str], temp: Path, timeout: float | None = None) -> dict:
     manifest, extracted = temp / "ocr_manifest.json", temp / "ocr_lines.jsonl"
     manifest.write_text(json.dumps(paths), encoding="utf-8")
     subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "RemoteSigned",
                     "-File", str(ROOT / "experiments/recognize_pages.ps1"),
-                    "-Manifest", str(manifest), "-Output", str(extracted)], check=True)
+                    "-Manifest", str(manifest), "-Output", str(extracted)], check=True, timeout=timeout)
     pages_by_path = {}
     for line in extracted.read_text(encoding="utf-8").splitlines():
         page = json.loads(line)

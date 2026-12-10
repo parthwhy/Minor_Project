@@ -7,10 +7,11 @@ both sides consistently.
 from __future__ import annotations
 
 import hashlib
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
-import torch
+if TYPE_CHECKING:
+    import torch
 
 
 def context_seed(previous_tokens: Sequence[int], secret_key: str) -> int:
@@ -48,6 +49,8 @@ def get_green_mask(
     device: str | torch.device = "cpu",
 ) -> torch.Tensor:
     """Boolean tensor of shape [vocab_size]; True = green token."""
+    import torch
+
     mask = get_green_mask_np(vocab_size, seed, green_fraction)
     return torch.from_numpy(mask).to(device)
 
@@ -68,6 +71,8 @@ def apply_watermark(logits: torch.Tensor, green_mask: torch.Tensor, delta: float
 
     `logits` may be [vocab] or [batch, vocab]; `green_mask` must broadcast.
     """
+    import torch
+
     if green_mask.dtype != torch.bool:
         raise TypeError("green_mask must be a boolean tensor")
     return logits + green_mask.to(logits.dtype) * delta
