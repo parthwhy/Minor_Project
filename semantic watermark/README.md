@@ -1,5 +1,7 @@
 # Semantic watermarking (CPU study)
 
+New to the project? Start with [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): what it does, how it works, results and limits.
+
 Implementation of SemStamp (LSH) and k-SemStamp (k-means) next to the token-level KGW watermark
 (V0/V2 in the parent project), plus attacks, document conversions and evaluation. Everything runs on CPU.
 The plan this follows is `Semantic_Watermarking_Implementation_and_Experiment_Plan (1).md`.
