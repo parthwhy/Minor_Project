@@ -47,6 +47,11 @@ Weakness: it depends on the exact tokens, so rewording, retokenising or OCR erro
 
 ### 2.2 SemStamp (meaning-based)
 
+![How SemStamp works: read the meaning, cut it with the key, write by the rule, check by counting](docs/semstamp_card.png)
+
+(Slide-ready card: `docs/semstamp_card.png`, or `docs/semstamp_card.svg` for any size; regenerate with
+`scripts/make_semstamp_card.py`.)
+
 SemStamp (Hou et al., NAACL 2024) works on whole sentences instead of tokens. It is the main subject of this folder.
 
 **Step 1: turn each sentence into a region number.** A sentence encoder (the official `AbeHou/SemStamp-c4-sbert`)
