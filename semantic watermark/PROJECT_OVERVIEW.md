@@ -125,6 +125,8 @@ Every fact appears exactly once, but the order inside a paragraph may change.
 * **Kaggle GPU** (`kaggle/semwm_app_kaggle.ipynb`): Qwen2.5-3B-Instruct stays loaded, and the app is reached through a
   password-protected `gradio.live` link. The key is a Kaggle secret and is never displayed; pages show only a short
   fingerprint of it.
+* **Google Colab GPU** (`colab/semwm_app_colab.ipynb`): the same app on a free Colab T4; the key goes in Colab's
+  Secrets panel with *Notebook access* on.
 * **Your PC**: checking is fast on CPU; generating and rewriting work with the 0.5B model but take about 25 to 60
   seconds per sentence.
 * **Batch jobs** (`scripts/kaggle_watermark.py`): upload documents, run on a Kaggle GPU, download and verify locally.
@@ -225,6 +227,7 @@ llm-watermark/
     │   ├── attacks/, documents/, evaluation/             attacks, DOCX/PDF/OCR conversions, metrics and plots
     │   └── kgw/                                          bridge to the token-level watermark
     ├── kaggle/                                           notebooks and job scripts for the Kaggle GPU
+    ├── colab/                                            the app notebook for Google Colab
     ├── scripts/                                          setup, Kaggle submit, demo and pilot documents, replay preview
     ├── examples/                                         demo, pilot and sweep documents
     └── tests/                                            unit tests (123)

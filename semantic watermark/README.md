@@ -26,6 +26,7 @@ src/semwm/
 tests/           unit tests
 scripts/         setup_assets.py (models, NLTK data, official clone), kaggle_watermark.py (submit documents to Kaggle),
                  make_pilot_docs.py, probe_paraphrase_regions.py
+colab/          semwm_app_colab.ipynb (web app on a Colab GPU)
 kaggle/          semwm_kaggle.ipynb (experiment run), watermark_document_kernel.py (document watermarking job),
                  semwm_app_kaggle.ipynb (web app on a Kaggle GPU), stage_a_pools_kernel.py (sweep Stage A)
 examples/        sample and pilot input documents
@@ -96,6 +97,12 @@ settings from the replay: 4 LSH bits, lambda 0.25, margin 0.
 add the secret `SEMWM_KEY` (and optionally `SEMWM_APP_PASSWORD`), and *Run All* in an interactive session. The last
 cell prints a public `gradio.live` link and the login (user `semwm`). The app runs as long as the session runs, so
 keep the notebook open; *Save Version* would stop it when the last cell finishes.
+
+**On Google Colab:** open `colab/semwm_app_colab.ipynb` (or the badge below), choose *Runtime → Change runtime
+type → T4 GPU*, add `SEMWM_KEY` in the 🔑 Secrets panel with *Notebook access* on, and *Run all*. The last cell
+prints the link and login, as on Kaggle.
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/parthwhy/Minor_Project/blob/parth-v2/semantic%20watermark/colab/semwm_app_colab.ipynb)
 
 **Locally:** checking is fast on CPU; watermarking works but takes about a minute per sentence with the 0.5B model.
 
