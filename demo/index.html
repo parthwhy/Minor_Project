@@ -17,7 +17,7 @@
         Watermark Inspector
       </a>
       <nav class="section-nav" aria-label="Demo sections">
-        <a href="#generation">Generate</a><a href="#embedding">Embedding</a>
+        <a href="#generation">Generate</a><a href="#embedding">Embedding</a><a href="#pipeline">Pipeline</a>
         <a href="#detection" aria-current="page">Detection</a><a href="#benchmark">Pilot results</a>
       </nav>
       <span class="local"><span></span> Runs on this device</span>
@@ -55,6 +55,28 @@
               <span><strong>Unmarked report</strong><small>30 pages · negative control</small></span><span aria-hidden="true">↗</span>
             </button>
           </div>
+          <details class="spotify-comparison" id="spotify-comparison">
+            <summary>Spotify A/B comparison</summary>
+            <p>Same model, prompt, and sampling seed. One document has the mark. Pick either one first.</p>
+            <div class="comparison-files">
+              <div>
+                <button class="outline" type="button" data-spotify-file="A" disabled>Scan A</button>
+                <a href="/assets/spotify/document-a.docx" download>Download A</a>
+                <small id="spotify-result-a">Awaiting scan</small>
+              </div>
+              <div>
+                <button class="outline" type="button" data-spotify-file="B" disabled>Scan B</button>
+                <a href="/assets/spotify/document-b.docx" download>Download B</a>
+                <small id="spotify-result-b">Awaiting scan</small>
+              </div>
+            </div>
+            <button class="outline" id="spotify-reveal" type="button" disabled>Reveal which was marked</button>
+            <p id="spotify-comparison-status" role="status"></p>
+            <details class="comparison-method" id="spotify-method" hidden>
+              <summary>How we made the pair</summary>
+              <p id="spotify-method-text"></p>
+            </details>
+          </details>
           <p class="note">The result applies to the configured watermark. It does not determine who wrote the document.</p>
         </aside>
 
@@ -124,12 +146,13 @@
         <form id="generation-form" class="generator-form">
           <label for="prompt">Prompt</label>
           <textarea id="prompt" maxlength="2000" rows="4" required>Write about 130 words explaining how a community library can organize a book donation drive. Describe what volunteers should do before, during, and after the event.</textarea>
+          <button class="prompt-example" id="use-spotify-prompt" type="button" disabled>Use Spotify system design prompt</button>
           <label for="document-title">Word document title <small>Optional</small></label>
           <input id="document-title" type="text" maxlength="100" placeholder="Watermarked model response">
           <div><button class="primary" type="submit" id="generate-button">Generate DOCX <span aria-hidden="true">→</span></button></div>
         </form>
         <div class="generator-preview" id="generator-preview" aria-busy="false">
-          <p id="generation-status" role="status" aria-live="polite">The first run loads the model. A passage of several paragraphs gives the detector more text to check.</p>
+          <p id="generation-status" role="status" aria-live="polite">The first run loads the model. Live generation can write up to 500 new tokens.</p>
           <div id="generation-progress" class="generation-progress" role="progressbar" aria-label="Generating a watermarked document" hidden></div>
           <div id="live-output" hidden>
             <div class="output-head"><h2 id="live-title-preview">Generated text</h2><small id="live-filename"></small></div>
@@ -137,6 +160,7 @@
             <p id="live-text"></p>
             <div class="generation-actions">
               <a class="outline" id="live-download" href="#" download>Download DOCX ↓</a>
+              <button class="outline" id="live-pipeline" type="button">Edit in Pipeline →</button>
               <button class="outline" id="live-scan" type="button">Scan generated DOCX →</button>
             </div>
           </div>
@@ -150,14 +174,60 @@
         <p>The model adds the signal while writing. The exported Word document carries it in the pattern of token choices.</p>
       </div>
       <div class="embedding-body">
-        <h3>Generation flow</h3>
-        <ol class="embedding-flow" aria-label="Green-list watermark generation flowchart">
-          <li><strong>Read the context</strong><p>Take the previous tokens from the prompt and the text already generated.</p></li>
-          <li><strong>Build the green list</strong><p>Hash the context with the key. Use that seed to select a fraction of the vocabulary.</p></li>
-          <li><strong>Bias the next token</strong><p>Add a score bonus to the green tokens, then sample using temperature and top-p.</p></li>
-          <li><strong>Export the text</strong><p>Repeat for each token, then save the final text as ordinary Word paragraphs.</p></li>
-        </ol>
-        <p class="flow-note">A different context gives a different green list. The signal builds up across many choices, even though any one choice can look completely ordinary.</p>
+        <section class="walkthrough" aria-labelledby="walkthrough-title">
+          <div class="walkthrough-header">
+            <div><h2 id="walkthrough-title">Follow one token</h2><p>A hypothetical music streaming service</p></div>
+            <button class="outline" id="walkthrough-play" type="button">Play steps</button>
+          </div>
+          <ol class="walkthrough-steps" aria-label="Watermark walkthrough steps">
+            <li><button type="button" data-walkthrough-step="0" aria-controls="walkthrough-context" aria-current="step"><span>01</span>Context</button></li>
+            <li><button type="button" data-walkthrough-step="1" aria-controls="walkthrough-hash"><span>02</span>Hash and list</button></li>
+            <li><button type="button" data-walkthrough-step="2" aria-controls="walkthrough-sample"><span>03</span>Boost and sample</button></li>
+            <li><button type="button" data-walkthrough-step="3" aria-controls="walkthrough-detect"><span>04</span>Detect</button></li>
+          </ol>
+          <p id="walkthrough-status" class="flow-note" role="status">Loading the recorded token example…</p>
+          <div class="walkthrough-stage" hidden id="walkthrough-stage">
+            <article id="walkthrough-context" data-walkthrough-panel>
+              <h3>Read the last four tokens</h3>
+              <div class="token-track" id="walkthrough-tokens"></div>
+              <p>The tokenizer turns the text into IDs. These four IDs become the context for the next prediction.</p>
+            </article>
+            <article id="walkthrough-hash" data-walkthrough-panel hidden>
+              <h3>Build the green list</h3>
+              <div class="hash-flow">
+                <div><span>Public demo key + four token IDs</span><code id="walkthrough-hash-input"></code></div>
+                <div><span>SHA-256 seed</span><code id="walkthrough-seed"></code></div>
+                <div><span>Seeded vocabulary shuffle</span><strong>First half is green</strong></div>
+              </div>
+              <div class="candidate-track" id="walkthrough-candidates" aria-label="Example vocabulary entries"></div>
+              <p>The same key and context rebuild the same list. A new context can change which tokens are green.</p>
+            </article>
+            <article id="walkthrough-sample" data-walkthrough-panel hidden>
+              <h3>Give green tokens a score bonus</h3>
+              <div class="probability-key"><span>Before bias</span><span>After +2.5 to green scores</span></div>
+              <div class="probability-rows" id="walkthrough-probabilities"></div>
+              <div class="sample-action">
+                <button class="outline" id="walkthrough-draw" type="button">Sample a token</button>
+                <span id="walkthrough-sampled" role="status"></span>
+              </div>
+              <p>Illustrative probabilities use four equal starting scores and softmax. Live Qwen scores also use temperature and top-p filtering.</p>
+            </article>
+            <article id="walkthrough-detect" data-walkthrough-panel hidden>
+              <h3>Count how often the text lands on green</h3>
+              <div class="detection-example">
+                <div><strong>50 / 100</strong><span>Expected green pairs</span></div>
+                <div><strong>70 / 100</strong><span>Observed in this illustration</span></div>
+                <div><strong>0.00079</strong><span>Adjusted p-value across 20 regions</span></div>
+              </div>
+              <p>The detector rebuilds the lists with the same key. More green pairs than expected can put the adjusted p-value below the <strong>0.01 cutoff</strong>.</p>
+            </article>
+          </div>
+          <div class="walkthrough-controls">
+            <button class="outline" id="walkthrough-back" type="button" disabled>Previous step</button>
+            <a id="open-spotify-comparison" href="#detection">Try the Spotify A/B comparison</a>
+            <button class="outline" id="walkthrough-next" type="button">Next step →</button>
+          </div>
+        </section>
         <details class="embedding-algorithm">
           <summary>See the embedding algorithm</summary>
           <ol>
@@ -188,6 +258,87 @@
             </dl>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="pipeline" class="demo-view surface pipeline" data-view aria-labelledby="pipeline-title" hidden>
+      <div class="embedding-head">
+        <h1 id="pipeline-title">Find the edited passage</h1>
+        <p>Edit a passage, insert it into a long PDF, then see what the detector can recover.</p>
+      </div>
+      <div class="pipeline-body">
+        <ol class="pipeline-steps" aria-label="Document pipeline">
+          <li><button type="button" data-pipeline-step="0" aria-current="step"><span>01</span> Prepare text</button></li>
+          <li><button type="button" data-pipeline-step="1" disabled><span>02</span> Apply edits</button></li>
+          <li><button type="button" data-pipeline-step="2" disabled><span>03</span> Hide in PDF</button></li>
+          <li><button type="button" data-pipeline-step="3" disabled><span>04</span> Detect</button></li>
+        </ol>
+        <p id="pipeline-status" role="status" aria-live="polite"></p>
+        <section class="pipeline-panel" data-pipeline-panel>
+          <h2>Choose a source passage</h2>
+          <fieldset id="pipeline-source-fields">
+            <label for="pipeline-source">Source</label>
+            <select id="pipeline-source">
+              <option value="example-marked">Prepared Spotify-style passage</option>
+              <option value="example-control">Prepared unmarked control</option>
+              <option value="live-marked">Generate a marked passage on this device</option>
+              <option value="live-control">Generate an unmarked passage on this device</option>
+            </select>
+            <div id="pipeline-prompt-field" hidden>
+              <label for="pipeline-prompt">Prompt</label>
+              <textarea id="pipeline-prompt" maxlength="2000" rows="4">Explain a proposed Spotify-style system. Cover how the playback API authorizes listening, how a CDN serves audio chunks, and how a playlist service stores track IDs. Write about 250 words in plain prose.</textarea>
+              <p>Up to 500 new tokens. The first CPU run can take longer while weights load.</p>
+            </div>
+            <button class="primary" id="pipeline-prepare" type="button"><span id="pipeline-prepare-label">Load passage</span><span aria-hidden="true">→</span></button>
+          </fieldset>
+        </section>
+        <section class="pipeline-panel" data-pipeline-panel hidden>
+          <h2>Edit before detection</h2>
+          <fieldset id="pipeline-edit-fields">
+            <legend>Choose the edits to apply</legend>
+            <div class="pipeline-edits">
+              <label><input type="checkbox" value="reorder" checked> Swap sentences</label>
+              <label><input type="checkbox" value="reword" checked> Replace matching phrases</label>
+              <label><input type="checkbox" value="shorten"> Remove a sentence</label>
+            </div>
+            <button class="primary" id="pipeline-edit" type="button">Apply edits <span aria-hidden="true">→</span></button>
+          </fieldset>
+          <div class="pipeline-texts">
+            <section><h3>Original passage</h3><p id="pipeline-original"></p></section>
+            <section><h3>Edited passage</h3><p id="pipeline-edited">Apply edits to see the changes here.</p></section>
+          </div>
+          <ul class="pipeline-log" id="pipeline-log" hidden></ul>
+          <button class="outline" id="pipeline-placement" type="button" disabled>Continue to placement →</button>
+        </section>
+        <section class="pipeline-panel" data-pipeline-panel hidden>
+          <h2>Place the passage among ordinary text</h2>
+          <fieldset id="pipeline-placement-fields" class="pipeline-inline">
+            <label for="pipeline-pages">PDF pages</label>
+            <input id="pipeline-pages" type="number" min="20" max="30" value="25" required>
+            <button class="primary" id="pipeline-build" type="button">Build PDF <span aria-hidden="true">→</span></button>
+          </fieldset>
+          <div id="pipeline-packet" hidden>
+            <ol class="pipeline-pages" id="pipeline-pages-preview" aria-label="Pages in the generated PDF"></ol>
+            <div class="pipeline-actions">
+              <a class="outline" id="pipeline-download" href="#" download="research-reading-packet.pdf">Download PDF ↓</a>
+              <button class="outline" id="pipeline-reveal" type="button" aria-pressed="false">Reveal planted page</button>
+            </div>
+            <p id="pipeline-placement-facts"></p>
+            <button class="primary" id="pipeline-scan" type="button">Scan this PDF <span aria-hidden="true">→</span></button>
+          </div>
+        </section>
+        <section class="pipeline-panel" data-pipeline-panel hidden aria-busy="false">
+          <h2>Compare the scan with the planted page</h2>
+          <div id="pipeline-report" hidden>
+            <strong id="pipeline-verdict"></strong>
+            <dl class="pipeline-metrics" id="pipeline-metrics"></dl>
+            <p>Smaller p-values indicate stronger evidence under the detector’s chance model. Planted share counts passage words against all body words.</p>
+            <div class="pipeline-actions">
+              <button class="outline" id="pipeline-detailed-scan" type="button">Open detailed scan →</button>
+              <button class="outline" id="pipeline-reset" type="button">Start another run</button>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 

@@ -1,7 +1,10 @@
 import { formatP, loadBenchmark, renderDecision, renderEvidence, selectEvidencePage } from "./metrics.js";
+import { renderWalkthrough } from "./walkthrough.js";
+import { mountPipeline } from "./pipeline.js";
 
 const ui = (id) => document.getElementById(id);
 const examples = Array.from(document.querySelectorAll("[data-sample]"));
+const spotifyFiles = Array.from(document.querySelectorAll("[data-spotify-file]"));
 const views = Array.from(document.querySelectorAll("[data-view]"));
 const navigation = Array.from(document.querySelectorAll(".section-nav a"));
 let selectedFile = null;
@@ -11,7 +14,11 @@ let busy = false;
 let localUrl = null;
 let generating = false;
 let generatedFile = null;
+let generatedPassage = null;
 let generatedUrl = null;
+let spotifyExample = null;
+let comparing = false;
+const spotifyResults = new Map();
 
 function showView() {
   const active = views.find((view) => "#" + view.id === window.location.hash) || ui("detection");
@@ -149,6 +156,7 @@ async function scan(sample = null, selected = selectedFile) {
   const file = sample ? null : selected;
   ui("submit").disabled = true;
   examples.forEach((button) => { button.disabled = true; });
+  updateSpotifyControls();
   document.querySelector(".viewer").setAttribute("aria-busy", "true");
   message("Reading the document and scoring watermark evidence…");
   const form = new FormData();
@@ -160,18 +168,27 @@ async function scan(sample = null, selected = selectedFile) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not scan this document.");
     showResult(data, file);
+    return data;
   } catch (error) {
     message(error instanceof SyntaxError ? "The server could not finish the scan." : error.message, true);
   } finally {
     busy = false;
     ui("submit").disabled = !selectedFile;
     examples.forEach((button) => { button.disabled = false; });
+    updateSpotifyControls();
     document.querySelector(".viewer").setAttribute("aria-busy", "false");
   }
 }
 
 ui("pdf-input").addEventListener("change", (event) => selectFile(event.target.files[0]));
 ui("upload-form").addEventListener("submit", (event) => { event.preventDefault(); scan(); });
+ui("open-spotify-comparison").addEventListener("click", (event) => {
+  if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+  event.preventDefault();
+  navigateTo("#detection");
+  ui("spotify-comparison").open = true;
+  ui("spotify-comparison").querySelector("summary").focus();
+});
 examples.forEach((button) => button.addEventListener("click", () => {
   if (button.dataset.sample === "docx") openDetection();
   scan(button.dataset.sample);
@@ -179,6 +196,82 @@ examples.forEach((button) => button.addEventListener("click", () => {
 ui("dropzone").addEventListener("dragover", (event) => {
   event.preventDefault();
   ui("dropzone").classList.add("dragging");
+});
+
+function updateSpotifyControls() {
+  for (const button of spotifyFiles) button.disabled = !spotifyExample || comparing || busy || generating;
+  ui("spotify-reveal").disabled = spotifyResults.size !== spotifyFiles.length || comparing;
+  ui("use-spotify-prompt").disabled = !spotifyExample || generating;
+}
+
+async function loadSpotifyExample() {
+  try {
+    const response = await fetch("/assets/spotify/example.json");
+    if (!response.ok) throw new Error("Spotify example is unavailable.");
+    const example = await response.json();
+    renderWalkthrough(example);
+    spotifyExample = example;
+    updateSpotifyControls();
+  } catch (error) {
+    ui("walkthrough-status").textContent = "The token example could not be loaded.";
+    ui("spotify-comparison-status").textContent = "The comparison could not be loaded.";
+    console.warn(error);
+  }
+}
+
+for (const button of spotifyFiles) button.addEventListener("click", async () => {
+  if (button.disabled) return;
+  const label = button.dataset.spotifyFile;
+  const name = "document-" + label.toLowerCase() + ".docx";
+  const status = ui("spotify-comparison-status");
+  comparing = true;
+  updateSpotifyControls();
+  status.textContent = "Opening document " + label + "…";
+  try {
+    const response = await fetch("/assets/spotify/" + name);
+    if (!response.ok) throw new Error("Could not open document " + label + ".");
+    const file = new File([await response.blob()], name, {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    const data = await scan(null, file);
+    if (!data) {
+      status.textContent = "Document " + label + " could not be scored. Check the scan status.";
+      return;
+    }
+    spotifyResults.set(label, data.verdict);
+    const outcomes = { detected: "Evidence found", no_match: "No match", insufficient_text: "Insufficient text" };
+    const adjusted = data.candidate_count ? " · p = " + formatP(data.document_p) : "";
+    ui("spotify-result-" + label.toLowerCase()).textContent = outcomes[data.verdict] + adjusted;
+    if (ui("spotify-method").hidden) {
+      status.textContent = spotifyResults.size === spotifyFiles.length
+        ? "Both scans complete. Reveal their generation settings."
+        : "Document " + label + " scanned. Try the other file.";
+    } else {
+      status.textContent = "Document " + label + " scanned again. See the generation settings below.";
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    comparing = false;
+    updateSpotifyControls();
+  }
+});
+
+ui("spotify-reveal").addEventListener("click", () => {
+  const labels = spotifyExample.documents.map(({ label, marked }) =>
+    label + " was generated " + (marked ? "with" : "without") + " the watermark.").join(" ");
+  ui("spotify-comparison-status").textContent = labels;
+  ui("spotify-method-text").textContent = labels + " Both use " + spotifyExample.model + ", sampling seed " +
+    spotifyExample.samplingSeed + ", and a limit of " + spotifyExample.maxTokens +
+    " generated tokens. We exported complete sentences under the same title. The files use the public demo settings. The prompt was “" +
+    spotifyExample.prompt + "”";
+  ui("spotify-method").hidden = false;
+});
+
+ui("use-spotify-prompt").addEventListener("click", () => {
+  ui("prompt").value = spotifyExample.prompt;
+  ui("document-title").value = spotifyExample.title;
+  ui("prompt").focus();
 });
 ui("dropzone").addEventListener("dragleave", () => ui("dropzone").classList.remove("dragging"));
 ui("dropzone").addEventListener("drop", (event) => {
@@ -257,8 +350,10 @@ ui("generation-form").addEventListener("submit", async (event) => {
     return;
   }
   generating = true;
+  updateSpotifyControls();
   ui("generate-button").disabled = true;
   ui("live-scan").disabled = true;
+  ui("live-pipeline").disabled = true;
   ui("generation-progress").hidden = false;
   ui("generator-preview").setAttribute("aria-busy", "true");
   setGenerationStatus("Generating with the local model. The first run also loads the model weights…");
@@ -274,6 +369,7 @@ ui("generation-form").addEventListener("submit", async (event) => {
     generatedFile = new File([bytes], data.filename, {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
+    generatedPassage = { text: data.text, model: data.model, tokens: data.tokens, marked: true };
     if (generatedUrl) URL.revokeObjectURL(generatedUrl);
     generatedUrl = URL.createObjectURL(generatedFile);
     ui("live-download").href = generatedUrl;
@@ -288,8 +384,10 @@ ui("generation-form").addEventListener("submit", async (event) => {
     setGenerationStatus(error instanceof SyntaxError ? "The server could not finish generation." : error.message, "error");
   } finally {
     generating = false;
+    updateSpotifyControls();
     ui("generate-button").disabled = false;
     ui("live-scan").disabled = !generatedFile;
+    ui("live-pipeline").disabled = !generatedPassage;
     ui("generation-progress").hidden = true;
     ui("generator-preview").setAttribute("aria-busy", "false");
   }
@@ -301,4 +399,14 @@ ui("live-scan").addEventListener("click", () => {
 });
 
 loadGenerationExample();
+loadSpotifyExample();
 loadBenchmark();
+const acceptPipelineSource = mountPipeline((file) => scan(null, file), (data, file) => {
+  showResult(data, file);
+  openDetection();
+});
+ui("live-pipeline").addEventListener("click", () => {
+  if (!generatedPassage) return;
+  navigateTo("#pipeline");
+  acceptPipelineSource(generatedPassage);
+});

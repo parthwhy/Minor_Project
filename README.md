@@ -44,6 +44,20 @@ The browser demo accepts document uploads up to 25 MB and scans up to 100 PDF pa
 
 ## Demo walkthrough
 
+For a presentation, open **Embedding** and step through **Follow one token**. The animation uses real token IDs and green-list membership, with simplified probabilities for teaching. Then try **Pipeline** to test whether the detector finds a passage after editing it and placing it in a longer PDF.
+
+### Present the edit-and-detect pipeline
+
+1. In **Pipeline**, load the prepared Spotify-style passage or generate a fresh one locally. You can also send a response from **Generate** with **Edit in Pipeline**. Live generation allows up to **500 new tokens**. The prepared pair uses the public demo key and default tokenizer and makes it possible to present without waiting for model inference. If you set a different key or model, generate a fresh passage with those settings.
+2. Apply sentence swaps, phrase replacements, or sentence removal. Compare the before and after text. The edit log records changes and rules that could not apply.
+3. Build a **20–30-page** PDF. The same random seed determines the edit choices and page placement. Download the PDF or reveal where the passage landed.
+4. Scan the PDF through the normal detection route. It receives the PDF bytes and no placement information. The result compares the predicted page with the planted page and shows the planted passage's share of body words, adjusted p-value, whole-document p-value, and number of regions tested.
+5. Repeat with **Prepared unmarked control** or generate an unmarked passage with the same prompt. Treat each run as a demonstration. The saved pilot provides the benchmark across many passages and controls.
+
+For a shorter comparison, open **Spotify A/B comparison** in **Detection**. Ask someone to pick either document first, scan both, and reveal which run used the watermark. The pair uses the same hypothetical system design prompt, model, sampling seed, and Word title.
+
+The pipeline follows the evaluation setup of editing marked text and mixing it with longer unmarked documents. It uses the tested Qwen2.5-0.5B-Instruct configuration from the saved pilot. Qwen3-0.6B is a follow-up candidate. A fair comparison would use non-thinking mode, each model’s own tokenizer for generation and detection, and the same edit and placement protocol. [Watermark reliability study](https://proceedings.iclr.cc/paper_files/paper/2024/hash/d78e9e4316e1714fbb0f20be66f8044c-Abstract-Conference.html) · [Qwen3 model card](https://huggingface.co/Qwen/Qwen3-0.6B)
+
 1. **Generate a Word document.** Open **Generate** and try the default library book donation prompt. Enter a title and click **Generate DOCX**. The result shows the response and the recorded model, device, token count, duration, and seed for that run.
 2. **Scan the same file.** Click **Scan generated DOCX** or download the file and upload it under **Detection**. Word results use logical sections based on Heading 1 boundaries. Expand **How this result was calculated** to see extraction, candidate regions, observed and expected green pairs, and the threshold decision.
 3. **Compare the two 30-page PDFs.** In **Detection**, choose **Mixed report** to find the known marked passage on page 17. Then run **Unmarked report**, which uses the same layout and replaces the marked passage with an unwatermarked Qwen passage. Click a bar or use the page picker to inspect recovered text, and use **Download JSON** to save the scores.

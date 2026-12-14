@@ -15,9 +15,10 @@ from flask import Flask, abort, jsonify, request, send_file
 from pypdf.errors import PdfReadError
 
 from config import MODEL_NAME, PROJECT_ROOT, GenerationConfig, WatermarkConfig
+from demo_pipeline import EDIT_ORDER, MAX_SOURCE_CHARS, build_packet, edit_passage
 from localization_fixtures import demo_pdf
 from localize_pdf import PdfWatermarkScanner, load_scanner
-from watermark_docx import export_docx
+from watermark_docx import export_docx, read_sections
 
 app = Flask(__name__, static_folder="demo", static_url_path="/assets")
 app.config.update(MAX_CONTENT_LENGTH=25 * 1024 * 1024, TRUSTED_HOSTS=["localhost", "127.0.0.1", "[::1]"])
@@ -28,6 +29,7 @@ REPORT = PROJECT_ROOT / "experiments" / "localization_pilot.json"
 GENERATION_EXAMPLE = PROJECT_ROOT / "demo" / "generation-example.json"
 DEMO_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
 DEMO_REVISION = "7ae557604adf67be50417f59c2c2f167def9a775"
+LIVE_TOKEN_LIMIT = 500
 
 
 @lru_cache(maxsize=3)
@@ -82,7 +84,11 @@ def generate_document():
     if not isinstance(payload, dict):
         return jsonify(error="Enter a text prompt."), 400
     prompt = payload.get("prompt")
-    title = payload.get("title") or "Watermarked model response"
+    marked = payload.get("marked", True)
+    if type(marked) is not bool:
+        return jsonify(error="Choose a marked or unmarked response."), 400
+    default_title = "Watermarked model response" if marked else "Unmarked model response"
+    title = payload.get("title") or default_title
     if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 2000:
         return jsonify(error="Enter a prompt between 1 and 2,000 characters."), 400
     if not isinstance(title, str) or len(title) > 100 or any(ord(char) < 32 for char in title):
@@ -94,16 +100,17 @@ def generate_document():
 
         started = perf_counter()
         model, tokenizer = generator_model()
-        watermark = WatermarkConfig(delta=2.5)
-        generation = GenerationConfig(max_new_tokens=220)
+        watermark = WatermarkConfig(delta=2.5) if marked else None
+        generation = GenerationConfig(max_new_tokens=LIVE_TOKEN_LIMIT)
         seed = randbits(32)
         output = generate_texts(model, tokenizer, [prompt.strip()], watermark, generation, seed=seed)[0]
         text = output["text"].strip()
         if not text:
             return jsonify(error="The model returned no text. Try asking for a short article or report."), 422
-        document = export_docx(title.strip() or "Watermarked model response", text)
+        document = export_docx(title.strip() or default_title, text)
         return jsonify({
-            "filename": "generated-watermarked.docx", "text": text, "model": MODEL_NAME,
+            "filename": "generated-watermarked.docx" if marked else "generated-unmarked.docx",
+            "text": text, "model": MODEL_NAME, "marked": marked, "token_limit": LIVE_TOKEN_LIMIT,
             "device": next(model.parameters()).device.type, "tokens": len(output["token_ids"]),
             "seconds": round(perf_counter() - started, 1), "seed": seed,
             "docx": b64encode(document).decode("ascii"),
@@ -116,6 +123,47 @@ def generate_document():
         return jsonify(error="The local model could not generate a response. Check the model cache and available memory."), 503
     finally:
         RUN_LOCK.release()
+
+
+@app.get("/api/pipeline/example/<mode>")
+def pipeline_example(mode: str):
+    documents = {"marked": "document-b.docx", "control": "document-a.docx"}
+    if mode not in documents:
+        abort(404)
+    folder = PROJECT_ROOT / "demo" / "spotify"
+    title, _, passage = read_sections(folder / documents[mode])[0].partition("\n\n")
+    example = json.loads((folder / "example.json").read_text(encoding="utf-8"))
+    return jsonify(text=passage, title=title, marked=mode == "marked", model=example["model"])
+
+
+@app.post("/api/pipeline/<stage>")
+def pipeline_stage(stage: str):
+    if stage not in ("edit", "assemble"):
+        abort(404)
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="Choose a passage first."), 400
+    text = payload.get("text")
+    edits = payload.get("edits", [])
+    seed = payload.get("seed")
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= MAX_SOURCE_CHARS:
+        return jsonify(error=f"Choose a passage between 1 and {MAX_SOURCE_CHARS:,} characters."), 400
+    if not isinstance(edits, list) or any(name not in EDIT_ORDER for name in edits):
+        return jsonify(error="Choose supported text edits."), 400
+    if seed is None and stage == "edit":
+        seed = randbits(32)
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        return jsonify(error="Preview the edited passage before assembling the PDF."), 400
+    if stage == "edit":
+        return jsonify(edit_passage(text, edits, seed))
+    pages = payload.get("pages")
+    if type(pages) is not int or not 20 <= pages <= 30:
+        return jsonify(error="Choose between 20 and 30 pages."), 400
+    try:
+        pdf, truth = build_packet(text, edits, seed, pages)
+    except ValueError:
+        return jsonify(error="The edited passage did not fit on one page. Try shortening it."), 400
+    return jsonify(pdf=b64encode(pdf).decode("ascii"), truth=truth)
 
 
 @app.get("/api/benchmark")
